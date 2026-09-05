@@ -65,13 +65,13 @@ export default function Dashboard() {
   }
 
   /**
-   * Generates 60 sample transactions on the backend to seed the
+   * Generates 70 curated sample transactions on the backend to seed the
    * dashboard with demo data, then refreshes.
    */
   const handleSeed = async () => {
     try {
       setSeeding(true)
-      await seedData(60)
+      await seedData(70)
       await loadData()
     } catch (error) {
       console.error('Failed to seed data:', error)

@@ -1,9 +1,10 @@
 import asyncio
 import datetime
 import random
+from sqlalchemy import delete, select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.database import SessionLocal, init_db
-from app.models.models import Transaction, PolicyRule
+from app.models.models import Transaction, Action, AuditLog, PolicyRule
 
 # Seed parameters for root causes
 FAILURE_SCENARIOS = {
@@ -37,10 +38,37 @@ FAILURE_SCENARIOS = {
 NAMES = [
     "Rahul Sharma", "Priya Patel", "Amit Singh", "Sneha Reddy", "Vikram Joshi",
     "Ananya Sen", "Rohan Gupta", "Deepika Iyer", "Sanjay Verma", "Meera Nair",
-    "Kallesh Gowda", "Arjun Prasad", "Jyoti Mishra", "Karan Malhotra", "Riya Sen"
+    "Kallesh Gowda", "Arjun Prasad", "Jyoti Mishra", "Karan Malhotra", "Riya Sen",
+    "Aditya Kulkarni", "Pooja Deshmukh", "Nikhil Rao", "Farah Khan", "Harsh Vardhan",
+    "Kavya Krishnan", "Suresh Menon", "Tara Bhattacharya", "Dev Patel", "Ishita Bose", "Sameer Kapoor"
 ]
 
 DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"]
+
+# Curated product catalog used for cart data (abandoned checkouts) and order descriptions
+PRODUCTS = [
+    "Premium Plan", "Enterprise Plan", "Cloud Storage Add-on", "Annual Subscription",
+    "E-commerce Order", "Software License", "Consulting Retainer", "Course Bundle",
+    "Hardware Accessory", "Design Service"
+]
+
+# Curated ticket sizes weighted toward mid/high-value orders so dashboard
+# aggregates (total at risk, recovered) look substantial.
+AMOUNT_OPTIONS = [
+    (299, 1), (499, 1), (999, 2), (1499, 2), (2499, 3),
+    (4999, 3), (9999, 3), (14999, 2), (19999, 1)
+]
+
+# Curated root-cause distribution for a realistic recovery pipeline mix
+CAUSE_OPTIONS = [
+    ("insufficient_funds", 24),
+    ("auth_failure", 22),
+    ("gateway_timeout", 16),
+    ("checkout_abandonment", 22),
+    ("risk_flagged", 10),
+    ("unknown", 6)
+]
+
 
 def generate_customer():
     name = random.choice(NAMES)
@@ -50,20 +78,34 @@ def generate_customer():
     phone = f"+91{random.randint(6, 9)}{random.randint(10000000, 99999999)}"
     return name, email, phone
 
-async def seed_data(count: int = 60):
+
+def pick_amount():
+    amounts, weights = zip(*AMOUNT_OPTIONS)
+    return float(random.choices(amounts, weights=weights, k=1)[0])
+
+
+async def seed_data(count: int = 70):
+    """
+    Seed the database with a fresh, curated batch of synthetic transactions.
+
+    Replaces any existing rows (audit logs, actions, transactions and policy
+    rules are wiped first) so re-seeding always produces exactly `count`
+    transactions. Previously the seeder silently returned whenever the
+    database was non-empty, which left stale handfuls of rows behind.
+    """
     await init_db()
     async with SessionLocal() as session:
-        # Check if already seeded to avoid duplicates
-        from sqlalchemy import select, func
-        result = await session.execute(select(func.count(Transaction.id)))
-        existing_count = result.scalar()
-        if existing_count > 0:
-            print(f"Database already has {existing_count} transactions. Skipping seeding.")
-            return
+        # 1. Clear any existing recovery data so the batch is a clean slate.
+        #    Delete children (audit logs, actions) before transactions due to FKs.
+        await session.execute(delete(AuditLog))
+        await session.execute(delete(Action))
+        await session.execute(delete(Transaction))
+        await session.execute(delete(PolicyRule))
+        await session.commit()
 
-        print(f"Seeding {count} synthetic transactions...")
+        print(f"Seeding {count} synthetic transactions (replacing existing data)...")
 
-        # 1. Seed standard policy rules
+        # 2. Seed standard policy rules
         default_rules = [
             PolicyRule(
                 name="Bank Timeout Auto-Retry",
@@ -118,27 +160,18 @@ async def seed_data(count: int = 60):
         for rule in default_rules:
             session.add(rule)
 
-        # 2. Seed Transactions
+        # 3. Seed curated transactions
         now = datetime.datetime.now(datetime.timezone.utc)
+
+        # Pre-sample the cause sequence so the batch follows the curated distribution
+        causes, weights = zip(*CAUSE_OPTIONS)
+        seed_causes = random.choices(causes, weights=weights, k=count)
 
         for i in range(count):
             name, email, phone = generate_customer()
-            amount = float(random.choice([299.0, 499.0, 999.0, 1499.0, 2499.0, 4999.0, 9999.0]))
-
-            # Distribute across causes
-            rand = random.random()
-            if rand < 0.20:
-                root_cause = "insufficient_funds"
-            elif rand < 0.45:
-                root_cause = "auth_failure"
-            elif rand < 0.60:
-                root_cause = "gateway_timeout"
-            elif rand < 0.80:
-                root_cause = "checkout_abandonment"
-            elif rand < 0.90:
-                root_cause = "risk_flagged"
-            else:
-                root_cause = "unknown"
+            amount = pick_amount()
+            product = random.choice(PRODUCTS)
+            root_cause = seed_causes[i]
 
             # Select failure scenarios or set Cart Data for Checkout Abandonment
             failure_reason = None
@@ -149,7 +182,7 @@ async def seed_data(count: int = 60):
                 status = "abandoned"
                 cart_data = {
                     "items": [
-                        {"name": f"Premium Plan - {random.choice(['Monthly', 'Annual'])}", "quantity": 1, "price": amount}
+                        {"name": product, "quantity": 1, "price": amount}
                     ],
                     "checkout_step": random.choice(["contact_info_filled", "payment_selected"])
                 }
@@ -157,7 +190,7 @@ async def seed_data(count: int = 60):
                 scenario = random.choice(FAILURE_SCENARIOS[root_cause])
                 failure_reason = f"[{scenario['code']}] {scenario['message']}"
 
-            # Distribute time values
+            # Distribute time values within the 7-day recovery window
             time_delta = random.choice([
                 datetime.timedelta(days=random.randint(1, 5)),
                 datetime.timedelta(hours=random.randint(1, 23)),
@@ -182,7 +215,7 @@ async def seed_data(count: int = 60):
                 customer_phone=phone,
                 status=status,
                 failure_reason=failure_reason,
-                root_cause=None,  # We leave this NULL initially
+                root_cause=None,  # We leave this NULL initially - diagnosed on first Process click
                 created_at=created_at,
                 cart_data=cart_data,
                 risk_flagged=risk_flag,
@@ -192,7 +225,10 @@ async def seed_data(count: int = 60):
             session.add(tx)
 
         await session.commit()
-        print("Seeding completed successfully!")
+        print(f"Seeding completed successfully: {count} transactions across 6 root causes.")
+        result = await session.execute(select(func.count(Transaction.id)))
+        print(f"Database now contains {result.scalar()} transactions.")
+
 
 if __name__ == "__main__":
     asyncio.run(seed_data())

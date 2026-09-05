@@ -79,8 +79,8 @@ cd ..
 sleep 3
 
 # Seed data
-echo "Seeding database with 60 transactions..."
-curl -X POST http://localhost:8000/api/seed?count=60 -s > /dev/null
+echo "Seeding database with 70 transactions..."
+curl -X POST http://localhost:8000/api/seed?count=70 -s > /dev/null
 echo "✅ Database seeded"
 
 echo ""

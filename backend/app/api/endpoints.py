@@ -12,7 +12,7 @@ from app.config import settings
 router = APIRouter(prefix="/api")
 
 @router.post("/seed")
-async def run_seeder(count: int = Query(60)):
+async def run_seeder(count: int = Query(70)):
     """Seed database with synthetic data."""
     try:
         await seed_data(count=count)
@@ -105,12 +105,15 @@ async def get_transaction_details(transaction_id: int, db: AsyncSession = Depend
         "action_type": a.action_type,
         "reasoning": a.reasoning,
         "status": a.status,
+        "attempt_number": a.attempt_number,
+        "created_at": a.created_at,
         "executed_at": a.executed_at,
         "razorpay_link_url": a.razorpay_link_url
     } for a in (await db.execute(actions_stmt)).scalars().all()]
 
     audit_stmt = select(AuditLog).where(AuditLog.transaction_id == transaction_id).order_by(AuditLog.created_at)
     audit_log = [{
+        "id": log.id,
         "actor": log.actor,
         "event": log.event,
         "detail_json": log.detail_json,

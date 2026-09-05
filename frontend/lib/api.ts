@@ -37,8 +37,8 @@ export const processTransaction = (id: number) => api.post(`/api/transactions/${
 // Manually mark a transaction as recovered (simulated recovery)
 export const markRecovered = (id: number) => api.put(`/api/transactions/${id}/mark-recovered`);
 
-// Generate `count` sample transactions for demoing the dashboard (default: 60)
-export const seedData = (count: number = 60) => api.post(`/api/seed?count=${count}`);
+// Generate `count` sample transactions for demoing the dashboard (default: 70)
+export const seedData = (count: number = 70) => api.post(`/api/seed?count=${count}`);
 
 // Fetch the active recovery policy rules from the backend
 export const getPolicyRules = () => api.get('/api/policy-rules');

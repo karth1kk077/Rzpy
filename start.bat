@@ -83,8 +83,8 @@ REM Wait for backend to start
 timeout /t 5 /nobreak >nul
 
 REM Seed data
-echo Seeding database with 60 transactions...
-curl -X POST http://localhost:8000/api/seed?count=60 -s >nul 2>&1
+echo Seeding database with 70 transactions...
+curl -X POST http://localhost:8000/api/seed?count=70 -s >nul 2>&1
 echo Database seeded
 echo.
 
