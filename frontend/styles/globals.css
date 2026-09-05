@@ -1,0 +1,63 @@
+/* globals.css - Global styles for the Payment Recovery Agent frontend
+ *
+ * Loads Tailwind's base, component, and utility layers, then defines
+ * reusable custom component classes shared across all pages. */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Application-wide base styling */
+body {
+  @apply bg-gray-50 text-gray-900;
+}
+
+/* Card - standard white panel with shadow used for data sections */
+.card {
+  @apply bg-white rounded-lg shadow-md p-6;
+}
+
+/* Button - base styles shared by all button variants */
+.btn {
+  @apply px-4 py-2 rounded-lg font-medium transition-colors;
+}
+
+/* Button variant: primary (brand color) for main actions */
+.btn-primary {
+  @apply bg-primary text-white hover:bg-primary/90;
+}
+
+/* Button variant: secondary (gray) for supporting actions */
+.btn-secondary {
+  @apply bg-gray-200 text-gray-800 hover:bg-gray-300;
+}
+
+/* Badge - base pill-shaped status/label component */
+.badge {
+  @apply px-3 py-1 rounded-full text-xs font-semibold;
+}
+
+/* Badge variant: success (green) - recovered / successful states */
+.badge-success {
+  @apply bg-green-100 text-green-800;
+}
+
+/* Badge variant: danger (red) - failed states */
+.badge-danger {
+  @apply bg-red-100 text-red-800;
+}
+
+/* Badge variant: warning (yellow) - abandoned / needs-attention states */
+.badge-warning {
+  @apply bg-yellow-100 text-yellow-800;
+}
+
+/* Badge variant: info (blue) - exceptions / informational states */
+.badge-info {
+  @apply bg-blue-100 text-blue-800;
+}
+
+/* Badge variant: neutral (gray) - pending / unknown states */
+.badge-gray {
+  @apply bg-gray-100 text-gray-800;
+}
