@@ -92,6 +92,12 @@ async def seed_data(count: int = 70):
     rules are wiped first) so re-seeding always produces exactly `count`
     transactions. Previously the seeder silently returned whenever the
     database was non-empty, which left stale handfuls of rows behind.
+
+    A small slice of the batch is deliberately crafted to trigger specific
+    guardrail stopping rules on camera:
+      - opt-out          -> ``opted_out=True`` (blocked: customer opted out)
+      - refund issued    -> ``refund_issued=True`` (blocked: refund processed)
+      - stale            -> created_at older than the 7-day age limit
     """
     await init_db()
     async with SessionLocal() as session:
@@ -163,6 +169,12 @@ async def seed_data(count: int = 70):
         # 3. Seed curated transactions
         now = datetime.datetime.now(datetime.timezone.utc)
 
+        # A curated slice reserved for guardrail demonstration rows.
+        # Each of these triggers a different hard stop when "Process" is clicked.
+        n_opted_out = min(3, count)
+        n_refund_issued = min(3, max(0, count - n_opted_out))
+        n_stale = min(4, max(0, count - n_opted_out - n_refund_issued))
+
         # Pre-sample the cause sequence so the batch follows the curated distribution
         causes, weights = zip(*CAUSE_OPTIONS)
         seed_causes = random.choices(causes, weights=weights, k=count)
@@ -172,6 +184,11 @@ async def seed_data(count: int = 70):
             amount = pick_amount()
             product = random.choice(PRODUCTS)
             root_cause = seed_causes[i]
+
+            # Guardrail demonstration flags assigned to the reserved slice
+            opted_out = i < n_opted_out
+            refund_issued = n_opted_out <= i < n_opted_out + n_refund_issued
+            stale = n_opted_out + n_refund_issued <= i < n_opted_out + n_refund_issued + n_stale
 
             # Select failure scenarios or set Cart Data for Checkout Abandonment
             failure_reason = None
@@ -190,12 +207,16 @@ async def seed_data(count: int = 70):
                 scenario = random.choice(FAILURE_SCENARIOS[root_cause])
                 failure_reason = f"[{scenario['code']}] {scenario['message']}"
 
-            # Distribute time values within the 7-day recovery window
-            time_delta = random.choice([
-                datetime.timedelta(days=random.randint(1, 5)),
-                datetime.timedelta(hours=random.randint(1, 23)),
-                datetime.timedelta(minutes=random.randint(5, 59))
-            ])
+            # Distribute time values: stale rows fall outside the 7-day recovery
+            # window so the age guardrail blocks them; everything else is fresh.
+            if stale:
+                time_delta = datetime.timedelta(days=random.randint(9, 14))
+            else:
+                time_delta = random.choice([
+                    datetime.timedelta(days=random.randint(1, 5)),
+                    datetime.timedelta(hours=random.randint(1, 23)),
+                    datetime.timedelta(minutes=random.randint(5, 59))
+                ])
             created_at = now - time_delta
 
             # Simulate Razorpay transaction ID structure
@@ -219,13 +240,14 @@ async def seed_data(count: int = 70):
                 created_at=created_at,
                 cart_data=cart_data,
                 risk_flagged=risk_flag,
-                opted_out=False,
-                refund_issued=False
+                opted_out=opted_out,
+                refund_issued=refund_issued
             )
             session.add(tx)
 
         await session.commit()
         print(f"Seeding completed successfully: {count} transactions across 6 root causes.")
+        print(f"Guardrail demo rows: {n_opted_out} opted-out, {n_refund_issued} refund-issued, {n_stale} stale (>7 days).")
         result = await session.execute(select(func.count(Transaction.id)))
         print(f"Database now contains {result.scalar()} transactions.")
 

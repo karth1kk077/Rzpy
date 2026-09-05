@@ -3,9 +3,13 @@ import json
 import logging
 from pydantic import BaseModel, Field
 import google.generativeai as genai
-from app.config import settings
+from app.config import settings, is_placeholder_key
 
 logger = logging.getLogger(__name__)
+
+# Upper bound for a single Gemini classification call. Without this, a
+# rate-limited or momentarily failing API can hang the request indefinitely.
+GEMINI_REQUEST_TIMEOUT_SECONDS = 15
 
 class DiagnosisResponse(BaseModel):
     root_cause: str = Field(
@@ -81,7 +85,7 @@ async def diagnose_transaction(status: str, failure_reason: str, amount: float) 
     """
     # Check if Gemini key is present and configured
     api_key = settings.GEMINI_API_KEY
-    if not api_key or "placeholder" in api_key or api_key == "":
+    if is_placeholder_key(api_key):
         logger.warning("Gemini API key not configured. Using rule-based fallback.")
         return rule_based_fallback_diagnose(status, failure_reason)
 
@@ -108,13 +112,16 @@ async def diagnose_transaction(status: str, failure_reason: str, amount: float) 
         If confidence < 0.6, classify as 'unknown'.
         """
 
-        # Request structured JSON format conforming to our schema
+        # Request structured JSON format conforming to our schema.
+        # request_options enforces a hard timeout so a rate-limited or stuck
+        # Gemini API degrades to the deterministic fallback instead of hanging.
         response = model.generate_content(
             prompt,
             generation_config=genai.GenerationConfig(
                 response_mime_type="application/json",
                 response_schema=DiagnosisResponse
-            )
+            ),
+            request_options={"timeout": GEMINI_REQUEST_TIMEOUT_SECONDS}
         )
 
         # Parse output JSON

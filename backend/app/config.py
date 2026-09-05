@@ -19,4 +19,18 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+
+def is_placeholder_key(value: str) -> bool:
+    """True when a secret holds a placeholder/sentinel value, never a real key.
+
+    Used to detect that an external provider key was never configured so the
+    caller can take the deterministic fallback path instead of making a live
+    (and potentially slow or rate-limited) API call with a bogus key.
+    """
+    if not value:
+        return True
+    lowered = value.strip().lower()
+    return "placeholder" in lowered or "xxxx" in lowered or lowered.startswith("your_")
+
+
 settings = Settings()
