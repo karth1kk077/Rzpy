@@ -9,9 +9,10 @@
 
 import { useEffect, useState } from 'react'
 import { getDashboard, getTransactions, processTransaction, seedData } from '../lib/api'
+import type { Role } from '../lib/api'
 import Link from 'next/link'
 
-export default function Dashboard() {
+export default function Dashboard({ role }: { role: Role }) {
   // Dashboard aggregate metrics returned by the backend
   const [metrics, setMetrics] = useState<any>(null)
   // Most recent transactions (limited to 10 for the overview table)
@@ -36,8 +37,8 @@ export default function Dashboard() {
       ])
       setMetrics(dashboardRes.data.metrics)
       setTransactions(transactionsRes.data.items)
-    } catch (error) {
-      console.error('Failed to load data:', error)
+    } catch {
+      console.error('Failed to load data.')
     } finally {
       setLoading(false)
     }
@@ -57,8 +58,8 @@ export default function Dashboard() {
       setProcessing(id)
       await processTransaction(id)
       await loadData()
-    } catch (error) {
-      console.error('Failed to process transaction:', error)
+    } catch {
+      console.error('Failed to process transaction.')
     } finally {
       setProcessing(null)
     }
@@ -73,8 +74,8 @@ export default function Dashboard() {
       setSeeding(true)
       await seedData(70)
       await loadData()
-    } catch (error) {
-      console.error('Failed to seed data:', error)
+    } catch {
+      console.error('Failed to seed data.')
     } finally {
       setSeeding(false)
     }
@@ -118,13 +119,11 @@ export default function Dashboard() {
       {/* Page header with seed data button for demo purposes */}
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold text-gray-900">Recovery Dashboard</h1>
-        <button
-          onClick={handleSeed}
-          disabled={seeding}
-          className="btn btn-secondary"
-        >
-          {seeding ? 'Seeding...' : 'Seed Data'}
-        </button>
+        {role === 'operator' && (
+          <button onClick={handleSeed} disabled={seeding} className="btn btn-secondary">
+            {seeding ? 'Seeding...' : 'Seed Data'}
+          </button>
+        )}
       </div>
 
       {/* Metrics Cards - high-level pipeline health indicators */}
@@ -227,13 +226,15 @@ export default function Dashboard() {
                     >
                       View
                     </Link>
-                    <button
-                      onClick={() => handleProcess(tx.id)}
-                      disabled={processing === tx.id || tx.status === 'recovered'}
-                      className="text-green-600 hover:text-green-800 font-medium disabled:text-gray-400"
-                    >
-                      {processing === tx.id ? 'Processing...' : 'Process'}
-                    </button>
+                    {role === 'operator' && (
+                      <button
+                        onClick={() => handleProcess(tx.id)}
+                        disabled={processing === tx.id || tx.status === 'recovered'}
+                        className="text-green-600 hover:text-green-800 font-medium disabled:text-gray-400"
+                      >
+                        {processing === tx.id ? 'Processing...' : 'Process'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

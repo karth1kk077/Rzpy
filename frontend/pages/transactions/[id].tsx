@@ -10,9 +10,10 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import { getTransactionDetails, processTransaction, markRecovered } from '../../lib/api'
+import type { Role } from '../../lib/api'
 import Link from 'next/link'
 
-export default function TransactionDetail() {
+export default function TransactionDetail({ role }: { role: Role }) {
   const router = useRouter()
   // Transaction id parsed from the URL path segment
   const { id } = router.query
@@ -33,8 +34,8 @@ export default function TransactionDetail() {
       setLoading(true)
       const res = await getTransactionDetails(Number(id))
       setData(res.data)
-    } catch (error) {
-      console.error('Failed to load transaction:', error)
+    } catch {
+      console.error('Failed to load transaction.')
     } finally {
       setLoading(false)
     }
@@ -56,8 +57,8 @@ export default function TransactionDetail() {
       setProcessing(true)
       await processTransaction(Number(id))
       await loadData()
-    } catch (error) {
-      console.error('Failed to process:', error)
+    } catch {
+      console.error('Failed to process transaction.')
     } finally {
       setProcessing(false)
     }
@@ -71,8 +72,8 @@ export default function TransactionDetail() {
     try {
       await markRecovered(Number(id))
       await loadData()
-    } catch (error) {
-      console.error('Failed to mark recovered:', error)
+    } catch {
+      console.error('Failed to mark transaction recovered.')
     }
   }
 
@@ -173,7 +174,7 @@ export default function TransactionDetail() {
         </div>
         {/* Recovery controls - hidden once the transaction is recovered */}
         <div className="flex space-x-2">
-          {transaction.status !== 'recovered' && (
+          {role === 'operator' && transaction.status !== 'recovered' && (
             <>
               <button
                 onClick={handleProcess}

@@ -356,7 +356,7 @@ return {
 ```typescript
 // lib/api.ts
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'
 })
 
 export const getTransactions = (params) => api.get('/api/transactions', { params })
@@ -380,9 +380,12 @@ export const processTransaction = (id) => api.post(`/api/transactions/${id}/proc
 - Full reasoning text stored
 
 ### API Key Safety
+- FastAPI checks a bearer token on every `/api` request
+- Viewer tokens allow reads. Operator tokens also allow seeding and recovery actions.
+- Quick start scripts bind to loopback. Hosted clients connect over HTTPS from configured frontend origins.
 - Keys stored in `.env` (gitignored)
-- Fallback to mock mode if keys missing
-- Test mode only (no production keys)
+- Missing provider keys enable mock mode
+- Use Razorpay test mode keys
 
 ## Performance Characteristics
 
@@ -406,6 +409,9 @@ Environment:
   RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
   RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
   GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  API_OPERATOR_TOKEN: ${{ secrets.API_OPERATOR_TOKEN }}
+  API_VIEWER_TOKEN: ${{ secrets.API_VIEWER_TOKEN }}
+  API_ALLOWED_ORIGINS: '["https://your-frontend.vercel.app"]'
   DATABASE_URL: sqlite+aiosqlite:///./payment_recovery.db
 
 Build:

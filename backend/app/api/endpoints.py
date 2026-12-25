@@ -1,15 +1,21 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, desc, case
+from app.api.auth import Role, authorize
 from app.models.database import get_db
 from app.models.models import Transaction, Action, AuditLog, PolicyRule
 from app.agent.diagnosis import diagnose_transaction
 from app.guardrails.policy_engine import evaluate_decision, log_audit
 from app.executor.actions import execute_action
 from app.seed.synthetic_data import seed_data
-from app.config import settings
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(authorize)])
+
+
+@router.get("/session")
+async def get_session(role: Role = Depends(authorize)):
+    """Return the permissions for the supplied access token."""
+    return {"role": role}
 
 @router.post("/seed")
 async def run_seeder(count: int = Query(70)):
