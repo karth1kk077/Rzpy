@@ -29,8 +29,8 @@ export default function Feed() {
       const params = filter !== 'all' ? { status: filter } : {}
       const res = await getTransactions({ ...params, limit: 50 })
       setTransactions(res.data.items)
-    } catch (error) {
-      console.error('Failed to load transactions:', error)
+    } catch {
+      console.error('Failed to load transactions.')
     } finally {
       setLoading(false)
     }

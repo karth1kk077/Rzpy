@@ -4,13 +4,13 @@
  * Centralized Axios instance and typed wrapper functions for
  * communicating with the FastAPI backend. The base URL is read from
  * the NEXT_PUBLIC_API_URL environment variable, falling back to
- * http://localhost:8000 during local development.
+ * http://127.0.0.1:8000 during local development.
  */
 
 import axios from 'axios';
 
 // Backend base URL (configurable via NEXT_PUBLIC_API_URL env var)
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
 
 // Shared Axios instance pre-configured for JSON requests
 export const api = axios.create({
@@ -19,6 +19,13 @@ export const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+export type Role = 'viewer' | 'operator';
+
+export const getSession = (token: string) =>
+  api.get<{ role: Role }>('/api/session', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
 // --- Recovery Pipeline API functions ---
 

@@ -38,12 +38,14 @@ pip install -q -r requirements.txt
 if [ ! -f ".env" ]; then
     echo "⚠️  .env file not found. Copying from .env.example..."
     cp .env.example .env
-    echo "⚠️  Please edit backend/.env and add your API keys!"
+    echo "Edit backend/.env and set API_OPERATOR_TOKEN to use the dashboard and seed demo data."
+    echo 'Generate a token with: python3 -c "import secrets; print(secrets.token_hex(32))"'
+    echo "Provider keys are optional:"
     echo "   - RAZORPAY_KEY_ID=rzp_test_xxxxx"
     echo "   - RAZORPAY_KEY_SECRET=xxxxx"
     echo "   - GEMINI_API_KEY=xxxxx"
     echo ""
-    echo "Press Enter to continue (the app will run in mock mode without keys)..."
+    echo "Press Enter to continue once you have set your access token..."
     read
 fi
 
@@ -68,25 +70,28 @@ echo "🎯 Starting services..."
 echo ""
 
 # Start backend in background
-echo "Starting backend on http://localhost:8000..."
+echo "Starting backend on http://127.0.0.1:8000..."
 cd backend
 source venv/bin/activate
-uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 BACKEND_PID=$!
-cd ..
 
 # Wait for backend to start
 sleep 3
 
 # Seed data
 echo "Seeding database with 70 transactions..."
-curl -X POST http://localhost:8000/api/seed?count=70 -s > /dev/null
-echo "✅ Database seeded"
+if python -c "import httpx; from app.config import settings; token = settings.API_OPERATOR_TOKEN; exit(1) if token is None else httpx.post('http://127.0.0.1:8000/api/seed', headers={'Authorization': 'Bearer ' + token.get_secret_value()}, trust_env=False).raise_for_status()"; then
+    echo "✅ Database seeded"
+else
+    echo "Demo data was not seeded. Set API_OPERATOR_TOKEN in backend/.env before startup, or sign in as an operator to seed from the dashboard."
+fi
+cd ..
 
 echo ""
-echo "Starting frontend on http://localhost:3000..."
+echo "Starting frontend on http://127.0.0.1:3000..."
 cd frontend
-npm run dev &
+npm run dev -- --hostname 127.0.0.1 --port 3000 &
 FRONTEND_PID=$!
 cd ..
 
@@ -95,9 +100,9 @@ echo "========================================"
 echo "🎉 Payment Recovery Agent is running!"
 echo "========================================"
 echo ""
-echo "Frontend: http://localhost:3000"
-echo "Backend API: http://localhost:8000"
-echo "API Docs: http://localhost:8000/docs"
+echo "Frontend: http://127.0.0.1:3000"
+echo "Backend API: http://127.0.0.1:8000"
+echo "API Docs: http://127.0.0.1:8000/docs"
 echo ""
 echo "Press Ctrl+C to stop both services"
 echo ""

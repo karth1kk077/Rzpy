@@ -79,20 +79,24 @@ pip install -r requirements.txt
 
 # 4. Configure environment
 cp .env.example .env
-# Edit .env and add your API keys:
+# Generate a separate token for each role you enable:
+python -c "import secrets; print(secrets.token_hex(32))"
+# Save the generated operator token as API_OPERATOR_TOKEN in .env.
+# Optionally generate another token and save it as API_VIEWER_TOKEN.
+# For live provider calls, also add:
 # RAZORPAY_KEY_ID=rzp_test_xxxxx
 # RAZORPAY_KEY_SECRET=xxxxx
 # GEMINI_API_KEY=xxxxx
 
 # 5. Run the server
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-# 6. In another terminal, seed the database
-curl -X POST http://localhost:8000/api/seed?count=60
+# 6. Sign in to the dashboard as an operator and click Seed Data
 ```
 
-Backend will be running at `http://localhost:8000`  
-API docs at `http://localhost:8000/docs`
+Backend will be running at `http://127.0.0.1:8000`.
+
+API docs at `http://127.0.0.1:8000/docs`
 
 ### Frontend Setup
 
@@ -104,22 +108,24 @@ cd frontend
 npm install
 
 # 3. Run development server
-npm run dev
+npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-Frontend will be running at `http://localhost:3000`
+Open `http://127.0.0.1:3000` and enter a viewer or operator token. The dashboard holds the token in memory until you sign out or reload the page.
+
+Both quick start scripts use loopback addresses. With an operator token configured, they seed the demo database at startup, replacing existing transactions, actions, and audit records.
 
 ## 📖 Usage
 
 ### 1. View Dashboard
-Navigate to `http://localhost:3000` to see:
+Sign in to the dashboard to see:
 - Total amount at risk
 - Amount recovered
 - Recovery rate percentage
 - Recent transactions
 
 ### 2. Process Transactions
-Click "Process" on any transaction to trigger the recovery pipeline:
+Sign in as an operator and click "Process" to trigger the recovery pipeline:
 - Agent diagnoses root cause using Gemini
 - Decision engine evaluates policy rules
 - Guardrails check for hard stops
@@ -161,9 +167,14 @@ The system enforces strict safety rules:
 
 ## 📋 API Endpoints
 
+All `/api` requests require `Authorization: Bearer <token>`. A viewer can read all dashboard data, including transaction details, customer emails, payment links, and audit records. An operator can also process transactions, mark them recovered, and reseed demo data. Missing or invalid tokens return `401`. Viewer attempts to change data return `403`. The health check is public.
+
+For a hosted deployment, use HTTPS and set `API_ALLOWED_ORIGINS` on the backend to a JSON array of permitted frontend origins. Set `NEXT_PUBLIC_API_URL` on the frontend to the backend's HTTPS URL. Configure both access tokens on the backend only.
+
 | Endpoint | Method | Description |
 |---|---|---|
 | `/api/seed` | POST | Seed database with synthetic data |
+| `/api/session` | GET | Check the supplied token and return its role |
 | `/api/dashboard` | GET | Aggregate batch metrics |
 | `/api/transactions` | GET | List transactions (paginated, filterable) |
 | `/api/transactions/{id}` | GET | Transaction details + audit trail |
@@ -177,16 +188,16 @@ The system enforces strict safety rules:
 
 ```bash
 # Health check
-curl http://localhost:8000/health
+curl http://127.0.0.1:8000/health
 
-# Get dashboard metrics
-curl http://localhost:8000/api/dashboard
+# Set API_TOKEN in your shell to a configured viewer or operator token.
+curl -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:8000/api/dashboard
 
-# Process a specific transaction
-curl -X POST http://localhost:8000/api/transactions/1/process
+# Set API_TOKEN to the operator token for this request.
+curl -H "Authorization: Bearer $API_TOKEN" -X POST http://127.0.0.1:8000/api/transactions/1/process
 
 # Get transaction details with audit trail
-curl http://localhost:8000/api/transactions/1
+curl -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:8000/api/transactions/1
 ```
 
 ### Test Root Cause Classification
